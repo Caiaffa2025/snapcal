@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required) - User's unique ID
+    //   - dailyGoal: number (required) - Daily calorie goal
+    //   - totalCaloriesToday: number (required) - Total calories consumed today
+    //   - lastDate: string (required) - Date of the last update (toDateString)
+    //
+    // Collection: feedback
+    // Document ID: {feedbackId} (Auto-generated)
+    // Fields:
+    //   - uid: string (required) - User's unique ID
+    //   - type: string (required) - Type of feedback (suggestion/bug)
+    //   - message: string (required) - Feedback message
+    //   - createdAt: timestamp (required) - When the feedback was submitted
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "scaiaffa2014@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Domain Validator for User Profile
+    function isValidUserProfile(data) {
+      return hasOnlyAllowedFields(['uid', 'dailyGoal', 'totalCaloriesToday', 'lastDate']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.dailyGoal is int && data.dailyGoal > 0 && data.dailyGoal < 10000 &&
+             data.totalCaloriesToday is int && data.totalCaloriesToday >= 0 && data.totalCaloriesToday < 20000 &&
+             data.lastDate is string && data.lastDate.size() > 0;
+    }
+
+    // Domain Validator for Feedback
+    function isValidFeedback(data) {
+      return hasOnlyAllowedFields(['uid', 'type', 'message', 'createdAt']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.type in ['suggestion', 'bug'] &&
+             data.message is string && data.message.size() > 0 && data.message.size() < 5000 &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Only the user can read their own profile
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Only the user can create their own profile
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data) && uidUnchanged();
+
+      // Only the user can update their own profile
+      allow update: if isOwner(userId) && isValidUserProfile(request.resource.data) && uidNotModified();
+    }
+
+    match /feedback/{feedbackId} {
+      // Only authenticated users can create feedback
+      allow create: if isAuthenticated() && 
+                      request.resource.data.uid == request.auth.uid &&
+                      isValidFeedback(request.resource.data);
+      
+      // Only admins can read feedback
+      allow read: if isAdmin();
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

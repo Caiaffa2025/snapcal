@@ -1,0 +1,5 @@
+{
+  "name": "SnapCal",
+  "description": "SnapCal: Analise suas refeições com IA, acompanhe suas metas e receba dicas personalizadas em uma interface moderna e intuitiva.",
+  "requestFramePermissions": ["camera"]
+}

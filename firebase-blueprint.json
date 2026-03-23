@@ -1,0 +1,38 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "User's nutritional goals and daily progress",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "dailyGoal": { "type": "integer", "description": "Daily calorie goal" },
+        "totalCaloriesToday": { "type": "integer", "description": "Total calories consumed today" },
+        "lastDate": { "type": "string", "description": "Date of the last update (toDateString)" }
+      },
+      "required": ["uid", "dailyGoal", "totalCaloriesToday", "lastDate"]
+    },
+    "Feedback": {
+      "title": "User Feedback",
+      "description": "Suggestions or bug reports from users",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User's UID" },
+        "type": { "type": "string", "enum": ["suggestion", "bug"], "description": "Type of feedback" },
+        "message": { "type": "string", "description": "The feedback message" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the feedback was submitted" }
+      },
+      "required": ["uid", "type", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User's profile and progress data"
+    },
+    "/feedback/{feedbackId}": {
+      "schema": "Feedback",
+      "description": "Collection for user feedback"
+    }
+  }
+}
